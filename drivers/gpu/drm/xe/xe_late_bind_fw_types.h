@@ -43,6 +43,8 @@ struct xe_late_bind_fw {
 	size_t payload_size;
 	/** @work: worker to upload latebind blob */
 	struct work_struct work;
+	/** @reload_pending: @work is queued and has not finished its load yet */
+	bool reload_pending;
 	/** @version: late binding blob manifest version */
 	struct gsc_version version;
 	/** @sdk_api_version: late binding blob manifest SDK API version */
