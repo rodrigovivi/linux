@@ -14,6 +14,7 @@
 
 #include "xe_configfs.h"
 #include "xe_device.h"
+#include "xe_hwmon.h"
 #include "xe_late_bind_fw.h"
 #include "xe_pcode.h"
 #include "xe_pcode_api.h"
@@ -254,6 +255,7 @@ static void xe_late_bind_work(struct work_struct *work)
 						      late_bind_fw[lbfw->id]);
 	struct xe_device *xe = late_bind_to_xe(late_bind);
 	int retry = LB_FW_LOAD_RETRY_MAXCOUNT;
+	bool load_failed = true;
 	int ret;
 	int slept;
 
@@ -264,6 +266,7 @@ static void xe_late_bind_work(struct work_struct *work)
 	    xe_sysctrl_is_oobmsm_fw_ready(xe)) {
 		drm_dbg(&xe->drm, "%s firmware already loaded, skipping\n",
 			fw_id_to_name[lbfw->id]);
+		load_failed = false;
 		goto out;
 	}
 
@@ -276,9 +279,6 @@ static void xe_late_bind_work(struct work_struct *work)
 
 	if (!late_bind->component.ops) {
 		drm_err(&xe->drm, "Late bind component not bound\n");
-		/* Do not re-attempt fw load */
-		drmm_kfree(&xe->drm, (void *)lbfw->payload);
-		lbfw->payload = NULL;
 		goto out;
 	}
 
@@ -298,6 +298,7 @@ static void xe_late_bind_work(struct work_struct *work)
 	if (!ret) {
 		drm_dbg(&xe->drm, "Load %s firmware successful\n",
 			fw_id_to_name[lbfw->id]);
+		load_failed = false;
 		goto out;
 	}
 
@@ -307,11 +308,20 @@ static void xe_late_bind_work(struct work_struct *work)
 	else
 		drm_err(&xe->drm, "Load %s firmware failed with err %d",
 			fw_id_to_name[lbfw->id], ret);
-	/* Do not re-attempt fw load */
-	drmm_kfree(&xe->drm, (void *)lbfw->payload);
-	lbfw->payload = NULL;
 
 out:
+	if (lbfw->id == XE_LB_FW_FAN_CONTROL) {
+		/* Re-program the fan user tables, also if the load failed. */
+		xe_hwmon_fan_late_binding_update(xe);
+		WRITE_ONCE(lbfw->reload_pending, false);
+	}
+
+	/* Free it last: suspend and teardown only flush this work while it is set. */
+	if (load_failed) {
+		/* Do not re-attempt fw load */
+		drmm_kfree(&xe->drm, (void *)lbfw->payload);
+		lbfw->payload = NULL;
+	}
 	xe_pm_runtime_put(xe);
 }
 
@@ -325,6 +335,7 @@ static void xe_late_bind_fw_load(struct xe_late_bind *late_bind)
 		lbfw = &late_bind->late_bind_fw[fw_id];
 		if (lbfw->payload) {
 			xe_pm_runtime_get_noresume(xe);
+			WRITE_ONCE(lbfw->reload_pending, true);
 			queue_work(late_bind->wq, &lbfw->work);
 		}
 	}
@@ -521,6 +532,18 @@ void xe_late_bind_pm_resume(struct xe_late_bind *late_bind)
 		return;
 
 	xe_late_bind_fw_load(late_bind);
+}
+
+/**
+ * xe_late_bind_fan_control_reload() - Check if a fan control fw load is pending
+ * @late_bind: pointer to late bind structure.
+ *
+ * Return: true if a fan control firmware load is queued, which re-programs the
+ * fan user tables once it finishes, whether the load succeeds or not.
+ */
+bool xe_late_bind_fan_control_reload(struct xe_late_bind *late_bind)
+{
+	return READ_ONCE(late_bind->late_bind_fw[XE_LB_FW_FAN_CONTROL].reload_pending);
 }
 
 /**

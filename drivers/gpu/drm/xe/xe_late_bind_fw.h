@@ -13,5 +13,6 @@ struct xe_late_bind;
 int xe_late_bind_init(struct xe_late_bind *late_bind);
 void xe_late_bind_pm_suspend(struct xe_late_bind *late_bind);
 void xe_late_bind_pm_resume(struct xe_late_bind *late_bind);
+bool xe_late_bind_fan_control_reload(struct xe_late_bind *late_bind);
 
 #endif
