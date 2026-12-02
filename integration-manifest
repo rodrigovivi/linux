@@ -1,0 +1,44 @@
+drm drm-fixes 4cd3c5bdf16789fc8c8736ed1a1a645b8cecb3b6
+	i915/vma: use kfree_rcu to make sure vma are freed after a rcu grace period
+drm-misc drm-misc-fixes 4d6d0a4639a335df10598e6a4373299bc3f167c0
+	gpio: tc358762: fix reset gpio handling
+drm-rust drm-rust-fixes 6628e7d4c6b25c8d18f1345e3a20d21829aae7e4
+	Linux 7.4-rc1
+drm-intel drm-intel-fixes 5e42db3b6a25a91d8361af84705a835f710a9c64
+	drm/i915/cdclk: Fix 2 PPC hscale adjustment for min CDCLK
+drm-xe drm-xe-fixes fe6ff8d5d675c01793b9f051d16055dd4aa75244
+	Linux 7.4-rc5
+drm-amdgpu drm-amdgpu-fixes 8a37614bcd382da36337a271b8945d0dc0cdb111
+	drm/amdkfd: Correctly handle multi-xcc mqd size in CRIU restore
+drm drm-next fbb92c0bbf597c21d57d52e8f99f9eabfbf3adbc
+	Merge tag 'drm-misc-next-2026-11-27' of https://gitlab.freedesktop.org/drm/misc/kernel into drm-next
+drm-misc drm-misc-next-fixes 9a96e169c9267af918d28fb291df948d83112807
+	drm/panthor: Move cache-flush after UPDATE(UNMAPPED)
+drm-rust drm-rust-next-fixes d511064b2e732b7152a542d589d07a4814c1b674
+	rust: drm: Remove unused flags argument from Registration::new()
+drm-intel drm-intel-next-fixes 6628e7d4c6b25c8d18f1345e3a20d21829aae7e4
+	Linux 7.4-rc1
+drm-xe drm-xe-next-fixes cee9395acd8043be0644b25c34bfa86623f2b935
+	Linux 7.3-rc1
+drm-amdgpu drm-amdgpu-next-fixes fbb201890156e04b062c4488d1b500de52367684
+	drm/amd/display: refresh cached HDMI FreeSync state
+drm-misc drm-misc-next 28f286b0dfa9610d4ee2447415e964e8bc603056
+	drm/imx: Add support for i.MX94 DCIF
+drm-rust drm-rust-next bf3cac4a67a95ccd99763cf6e367fcbff93e0142
+	gpu: nova-core: gsp: logbuffer: add LIBOS3 log buffers and state monitor buffer
+drm-intel drm-intel-next ccae40c76f58d3eca0b955e596d2d927cdb95e0a
+	drm/i915/cdclk: Fix 2 PPC hscale adjustment for min CDCLK
+drm-intel drm-intel-gt-next 52d8717d2afd46db583674b1743797f9ddfc5e95
+	drm/i915: Reject relocation writes to RO userptr
+drm-xe drm-xe-next 264ec299c7001ec40f589d1f71cd5542a04cf65a
+	drm/xe/guc: Sanity check GuC-reported hwconfig table size
+drm-amdgpu drm-amdgpu-next a69db917063c539fa09325ea22f3ff7b0626b478
+	drm/amdkfd: Correctly handle multi-xcc mqd size in CRIU restore
+drm-intel topic/core-for-CI 94e077045a3b724e08614a2b462a4f9dd17e5b0b
+	ALSA: hda: intel: Remove unused free_on_error from azx_probe_continue()
+drm-xe topic/xe-for-CI 2a3310be28182bbbe040fae6c8dfca24c1812c26
+	drm/xe/pvc: Add GuC firmware definition
+drm topic/drm-next-nouveau-r570 6cc6e08d4542473d79ea83d9123d9d35e9c01c92
+	drm/nouveau/kms: add support for GB20x
+drm topic/pci-vgaarb-rework 93d41424caf7569ab50092a922477e2a881232b4
+	PCI/VGA: pass a data pointer to be used in the decode callback (v2)
