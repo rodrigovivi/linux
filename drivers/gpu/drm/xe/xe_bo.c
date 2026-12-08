@@ -14,6 +14,7 @@
 #include <drm/drm_gem_ttm_helper.h>
 #include <drm/drm_managed.h>
 #include <drm/drm_print.h>
+#include <drm/ttm/ttm_allocation.h>
 #include <drm/ttm/ttm_backup.h>
 #include <drm/ttm/ttm_device.h>
 #include <drm/ttm/ttm_placement.h>
@@ -398,6 +399,69 @@ struct xe_ttm_tt {
 	bool purgeable;
 };
 
+static bool xe_ttm_pool_uses_dma_alloc(struct ttm_device *ttm_dev)
+{
+	return ttm_dev->pool.alloc_flags & TTM_ALLOCATION_POOL_USE_DMA_ALLOC;
+}
+
+/*
+ * Number of pages, starting at @start, that are contiguous both in the CPU
+ * and in the DMA address space, limited to @max_pages.
+ */
+static unsigned long xe_tt_pool_run(struct ttm_tt *tt, unsigned long start,
+				    unsigned long max_pages)
+{
+	unsigned long end = min(tt->num_pages, start + max_pages);
+	unsigned long i;
+
+	for (i = start + 1; i < end; i++) {
+		if (tt->dma_address[i] != tt->dma_address[i - 1] + PAGE_SIZE ||
+		    page_to_pfn(tt->pages[i]) != page_to_pfn(tt->pages[i - 1]) + 1)
+			break;
+	}
+
+	return i - start;
+}
+
+/*
+ * The pages come from a ttm_pool that allocates them with dma_alloc_attrs()
+ * and has already filled in their DMA addresses. Build the sg-table from
+ * those addresses, rather than mapping the pages a second time.
+ */
+static int xe_tt_pool_sg(struct ttm_tt *tt)
+{
+	struct xe_ttm_tt *xe_tt = container_of(tt, struct xe_ttm_tt, ttm);
+	/* Nothing is mapped here, so only the sg length field limits a run. */
+	unsigned long max_pages = UINT_MAX >> PAGE_SHIFT;
+	unsigned long i, run, nents = 0;
+	struct scatterlist *sg;
+	int ret;
+
+	for (i = 0; i < tt->num_pages; i += run) {
+		run = xe_tt_pool_run(tt, i, max_pages);
+		nents++;
+	}
+
+	if (nents > UINT_MAX)
+		return -ENOMEM;
+
+	ret = sg_alloc_table(&xe_tt->sgt, nents, GFP_KERNEL);
+	if (ret)
+		return ret;
+
+	sg = xe_tt->sgt.sgl;
+	for (i = 0; i < tt->num_pages; i += run, sg = sg_next(sg)) {
+		run = xe_tt_pool_run(tt, i, max_pages);
+		sg_set_page(sg, tt->pages[i], run << PAGE_SHIFT, 0);
+		sg_dma_address(sg) = tt->dma_address[i];
+		sg_dma_len(sg) = run << PAGE_SHIFT;
+	}
+
+	xe_tt->sg = &xe_tt->sgt;
+
+	return 0;
+}
+
 static int xe_tt_map_sg(struct xe_device *xe, struct ttm_tt *tt)
 {
 	struct xe_ttm_tt *xe_tt = container_of(tt, struct xe_ttm_tt, ttm);
@@ -409,6 +473,9 @@ static int xe_tt_map_sg(struct xe_device *xe, struct ttm_tt *tt)
 
 	if (xe_tt->sg)
 		return 0;
+
+	if (tt->dma_address)
+		return xe_tt_pool_sg(tt);
 
 	ret = sg_alloc_table_from_pages_segment(&xe_tt->sgt, tt->pages,
 						num_pages, 0,
@@ -435,8 +502,10 @@ static void xe_tt_unmap_sg(struct xe_device *xe, struct ttm_tt *tt)
 	struct xe_ttm_tt *xe_tt = container_of(tt, struct xe_ttm_tt, ttm);
 
 	if (xe_tt->sg) {
-		dma_unmap_sgtable(xe->drm.dev, xe_tt->sg,
-				  DMA_BIDIRECTIONAL, 0);
+		/* The ttm_pool owns the DMA mapping of the pages it maps. */
+		if (!tt->dma_address)
+			dma_unmap_sgtable(xe->drm.dev, xe_tt->sg,
+					  DMA_BIDIRECTIONAL, 0);
 		sg_free_table(xe_tt->sg);
 		xe_tt->sg = NULL;
 	}
@@ -642,7 +711,13 @@ static struct ttm_tt *xe_ttm_tt_create(struct ttm_buffer_object *ttm_bo,
 	if (ttm_bo->type != ttm_bo_type_sg)
 		page_flags |= TTM_TT_FLAG_EXTERNAL | TTM_TT_FLAG_EXTERNAL_MAPPABLE;
 
-	err = ttm_tt_init(tt, &bo->ttm, page_flags, caching, extra_pages);
+	if (ttm_bo->type != ttm_bo_type_sg &&
+	    xe_ttm_pool_uses_dma_alloc(ttm_bo->bdev))
+		err = ttm_dma_tt_init(tt, &bo->ttm, page_flags, caching,
+				      extra_pages);
+	else
+		err = ttm_tt_init(tt, &bo->ttm, page_flags, caching,
+				  extra_pages);
 	if (err) {
 		kfree(xe_tt);
 		return NULL;
