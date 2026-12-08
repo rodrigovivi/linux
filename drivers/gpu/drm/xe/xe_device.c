@@ -6,6 +6,7 @@
 #include "xe_device.h"
 
 #include <linux/aperture.h>
+#include <linux/cc_platform.h>
 #include <linux/delay.h>
 #include <linux/error-injection.h>
 #include <linux/nodemask.h>
@@ -18,6 +19,7 @@
 #include <drm/drm_managed.h>
 #include <drm/drm_pagemap_util.h>
 #include <drm/drm_print.h>
+#include <drm/ttm/ttm_allocation.h>
 #include <kunit/static_stub.h>
 #include <uapi/drm/xe_drm.h>
 
@@ -471,12 +473,24 @@ static void xe_device_parse_modparam(struct xe_device *xe)
  */
 int xe_device_init_early(struct xe_device *xe)
 {
+	unsigned int alloc_flags =
+		TTM_ALLOCATION_POOL_BENEFICIAL_ORDER(get_order(SZ_2M));
 	int err;
+
+	/*
+	 * In a guest with memory encryption the device can only reach memory
+	 * that is shared with the host. Streaming DMA mappings of private
+	 * pages are bounced through SWIOTLB, which xe can't cope with: its
+	 * buffers stay mapped while CPU and GPU both use them. Allocate
+	 * system memory with dma_alloc_attrs() instead, which hands out
+	 * shared pages. Anything the device can reach is visible to the host.
+	 */
+	if (cc_platform_has(CC_ATTR_GUEST_MEM_ENCRYPT))
+		alloc_flags |= TTM_ALLOCATION_POOL_USE_DMA_ALLOC;
 
 	err = ttm_device_init(&xe->ttm, &xe_ttm_funcs, xe->drm.dev,
 			      xe->drm.anon_inode->i_mapping,
-			      xe->drm.vma_offset_manager,
-			      TTM_ALLOCATION_POOL_BENEFICIAL_ORDER(get_order(SZ_2M)));
+			      xe->drm.vma_offset_manager, alloc_flags);
 	if (err)
 		return err;
 
