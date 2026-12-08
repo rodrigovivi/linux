@@ -118,6 +118,7 @@ static struct sg_table *xe_dma_buf_map(struct dma_buf_attachment *attach,
 	struct drm_gem_object *obj = dma_buf->priv;
 	struct xe_bo *bo = gem_to_xe_bo(obj);
 	struct drm_exec *exec = XE_VALIDATION_UNSUPPORTED;
+	unsigned long attrs = DMA_ATTR_SKIP_CPU_SYNC;
 	struct sg_table *sgt;
 	int r = 0;
 
@@ -144,8 +145,14 @@ static struct sg_table *xe_dma_buf_map(struct dma_buf_attachment *attach,
 		if (IS_ERR(sgt))
 			return sgt;
 
-		if (dma_map_sgtable(attach->dev, sgt, dir,
-				    DMA_ATTR_SKIP_CPU_SYNC))
+		/*
+		 * In a confidential guest these pages are already shared
+		 * with the host. Say so, or the importer gets a bounce buffer.
+		 */
+		if (bo->ttm.ttm->page_flags & TTM_TT_FLAG_DECRYPTED)
+			attrs |= DMA_ATTR_CC_SHARED;
+
+		if (dma_map_sgtable(attach->dev, sgt, dir, attrs))
 			goto error_free;
 		break;
 
