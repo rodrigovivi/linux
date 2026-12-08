@@ -180,6 +180,20 @@ int ttm_tt_init(struct ttm_tt *ttm, struct ttm_buffer_object *bo,
 }
 EXPORT_SYMBOL(ttm_tt_init);
 
+int ttm_dma_tt_init(struct ttm_tt *ttm, struct ttm_buffer_object *bo,
+		    uint32_t page_flags, enum ttm_caching caching,
+		    unsigned long extra_pages)
+{
+	ttm_tt_init_fields(ttm, bo, page_flags, caching, extra_pages);
+
+	if (ttm_dma_tt_alloc_page_directory(ttm)) {
+		pr_err("Failed allocating page table\n");
+		return -ENOMEM;
+	}
+	return 0;
+}
+EXPORT_SYMBOL(ttm_dma_tt_init);
+
 void ttm_tt_fini(struct ttm_tt *ttm)
 {
 	WARN_ON(ttm->page_flags & TTM_TT_FLAG_PRIV_POPULATED);

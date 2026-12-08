@@ -127,6 +127,29 @@ static void ttm_tt_fini_sg(struct kunit *test)
 	KUNIT_ASSERT_NULL(test, tt->dma_address);
 }
 
+static void ttm_dma_tt_init_external(struct kunit *test)
+{
+	struct ttm_buffer_object *bo;
+	struct ttm_tt *tt;
+	int num_pages = (BO_SIZE >> PAGE_SHIFT) + 1;
+	int err;
+
+	tt = kunit_kzalloc(test, sizeof(*tt), GFP_KERNEL);
+	KUNIT_ASSERT_NOT_NULL(test, tt);
+
+	bo = ttm_bo_kunit_init(test, test->priv, BO_SIZE, NULL);
+
+	err = ttm_dma_tt_init(tt, bo, TTM_TT_FLAG_EXTERNAL, ttm_cached, 1);
+	KUNIT_ASSERT_EQ(test, err, 0);
+	KUNIT_ASSERT_EQ(test, tt->num_pages, num_pages);
+	KUNIT_ASSERT_NOT_NULL(test, tt->pages);
+	KUNIT_ASSERT_NOT_NULL(test, tt->dma_address);
+
+	ttm_tt_fini(tt);
+	KUNIT_ASSERT_NULL(test, tt->pages);
+	KUNIT_ASSERT_NULL(test, tt->dma_address);
+}
+
 static void ttm_tt_fini_shmem(struct kunit *test)
 {
 	struct ttm_buffer_object *bo;
@@ -375,6 +398,7 @@ static struct kunit_case ttm_tt_test_cases[] = {
 	KUNIT_CASE(ttm_tt_init_misaligned),
 	KUNIT_CASE(ttm_tt_fini_basic),
 	KUNIT_CASE(ttm_tt_fini_sg),
+	KUNIT_CASE(ttm_dma_tt_init_external),
 	KUNIT_CASE(ttm_tt_fini_shmem),
 	KUNIT_CASE(ttm_tt_create_basic),
 	KUNIT_CASE(ttm_tt_create_invalid_bo_type),

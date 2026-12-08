@@ -207,6 +207,27 @@ int ttm_tt_create(struct ttm_buffer_object *bo, bool zero_alloc);
 int ttm_tt_init(struct ttm_tt *ttm, struct ttm_buffer_object *bo,
 		uint32_t page_flags, enum ttm_caching caching,
 		unsigned long extra_pages);
+
+/**
+ * ttm_dma_tt_init
+ *
+ * @ttm: The struct ttm_tt.
+ * @bo: The buffer object we create the ttm for.
+ * @page_flags: Page flags as identified by TTM_TT_FLAG_XX flags.
+ * @caching: the desired caching state of the pages
+ * @extra_pages: Extra pages needed for the driver.
+ *
+ * Like ttm_tt_init(), but also allocate the &ttm_tt.dma_address array, so
+ * that the ttm_pool fills in the DMA address of every page it hands out.
+ * Unlike ttm_sg_tt_init(), the page array is always allocated, also for
+ * TTM_TT_FLAG_EXTERNAL, and @extra_pages is supported.
+ * No pages are actually allocated.
+ * Returns:
+ * 0 on success, -ENOMEM if out of memory.
+ */
+int ttm_dma_tt_init(struct ttm_tt *ttm, struct ttm_buffer_object *bo,
+		    uint32_t page_flags, enum ttm_caching caching,
+		    unsigned long extra_pages);
 int ttm_sg_tt_init(struct ttm_tt *ttm_dma, struct ttm_buffer_object *bo,
 		   uint32_t page_flags, enum ttm_caching caching);
 
