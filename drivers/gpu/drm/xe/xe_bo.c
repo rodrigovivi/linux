@@ -520,12 +520,25 @@ struct sg_table *xe_bo_sg(struct xe_bo *bo)
 }
 
 /*
+ * TTM can neither back up nor purge pages of a DMA-alloc ttm_pool, see
+ * ttm_pool_backup(). Such pages are freed only together with their bo, so
+ * keep them away from the shrinker.
+ */
+static bool xe_tt_is_shrinkable(struct ttm_tt *tt)
+{
+	return !tt->dma_address;
+}
+
+/*
  * Account ttm pages against the device shrinker's shrinkable and
  * purgeable counts.
  */
 static void xe_ttm_tt_account_add(struct xe_device *xe, struct ttm_tt *tt)
 {
 	struct xe_ttm_tt *xe_tt = container_of(tt, struct xe_ttm_tt, ttm);
+
+	if (!xe_tt_is_shrinkable(tt))
+		return;
 
 	if (xe_tt->purgeable)
 		xe_shrinker_mod_pages(xe->mem.shrinker, 0, tt->num_pages, 1);
@@ -536,6 +549,9 @@ static void xe_ttm_tt_account_add(struct xe_device *xe, struct ttm_tt *tt)
 static void xe_ttm_tt_account_subtract(struct xe_device *xe, struct ttm_tt *tt)
 {
 	struct xe_ttm_tt *xe_tt = container_of(tt, struct xe_ttm_tt, ttm);
+
+	if (!xe_tt_is_shrinkable(tt))
+		return;
 
 	if (xe_tt->purgeable)
 		xe_shrinker_mod_pages(xe->mem.shrinker, 0, -(long)tt->num_pages, -1);
@@ -723,7 +739,7 @@ static struct ttm_tt *xe_ttm_tt_create(struct ttm_buffer_object *ttm_bo,
 		return NULL;
 	}
 
-	if (ttm_bo->type != ttm_bo_type_sg) {
+	if (ttm_bo->type != ttm_bo_type_sg && xe_tt_is_shrinkable(tt)) {
 		err = ttm_tt_setup_backup(tt);
 		if (err) {
 			ttm_tt_fini(tt);
@@ -1056,8 +1072,12 @@ static void xe_bo_set_purgeable_shrinker(struct xe_bo *bo,
 		return;
 
 	xe_tt = container_of(tt, struct xe_ttm_tt, ttm);
-	/* Pinned bos are not accounted. Only update the purgeable flag. */
-	tt_pages = xe_bo_is_pinned(bo) ? 0 : tt->num_pages;
+	/*
+	 * Pinned bos and bos that can't be shrunk are not accounted. Only
+	 * update the purgeable flag.
+	 */
+	tt_pages = xe_bo_is_pinned(bo) || !xe_tt_is_shrinkable(tt) ?
+		0 : tt->num_pages;
 
 	if (!xe_tt->purgeable && new_state == XE_MADV_PURGEABLE_DONTNEED) {
 		xe_tt->purgeable = true;
@@ -1613,6 +1633,7 @@ long xe_bo_shrink(struct ttm_operation_ctx *ctx, struct ttm_buffer_object *bo,
 	long lret = 0L;
 
 	if (!(tt->page_flags & TTM_TT_FLAG_EXTERNAL_MAPPABLE) ||
+	    !xe_tt_is_shrinkable(tt) ||
 	    (flags.purge && !xe_tt->purgeable))
 		return -EBUSY;
 
