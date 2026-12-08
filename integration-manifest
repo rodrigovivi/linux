@@ -1,0 +1,44 @@
+drm drm-fixes 292ac9b693fa0ccb541abb54c60a8507507ce364
+	Linux 7.4-rc6
+drm-misc drm-misc-fixes f07e7628efe815fb7e4b17eeb3f0f00b7abeafd4
+	drm/atomic: reject colorop property changes in async flips
+drm-rust drm-rust-fixes 6628e7d4c6b25c8d18f1345e3a20d21829aae7e4
+	Linux 7.4-rc1
+drm-intel drm-intel-fixes 876c9f9097e94af6d85b102d4b3487240c8aae5c
+	drm/i915/backlight: Convert GOP PWM level to nits for VESA luminance
+drm-xe drm-xe-fixes 292ac9b693fa0ccb541abb54c60a8507507ce364
+	Linux 7.4-rc6
+drm-amdgpu drm-amdgpu-fixes e8d8f603c33aa045bf5636a49cea47818a9fe4df
+	drm/amdkfd: only fence and flush the devices whose queues got suspended
+drm drm-next 7ec42cf1464271b4a977c933a3e1fd7d941ad5e0
+	Merge tag 'amd-drm-next-7.5-2026-12-04' of https://gitlab.freedesktop.org/drm/amdgpu/kernel into drm-next
+drm-misc drm-misc-next-fixes 9a96e169c9267af918d28fb291df948d83112807
+	drm/panthor: Move cache-flush after UPDATE(UNMAPPED)
+drm-rust drm-rust-next-fixes d511064b2e732b7152a542d589d07a4814c1b674
+	rust: drm: Remove unused flags argument from Registration::new()
+drm-intel drm-intel-next-fixes 6628e7d4c6b25c8d18f1345e3a20d21829aae7e4
+	Linux 7.4-rc1
+drm-xe drm-xe-next-fixes 32a9c50fa39e6c60860c101cbf3c09a1db12b138
+	Merge tag 'drm-misc-next-2026-12-04' of https://gitlab.freedesktop.org/drm/misc/kernel into drm-next
+drm-amdgpu drm-amdgpu-next-fixes fbb201890156e04b062c4488d1b500de52367684
+	drm/amd/display: refresh cached HDMI FreeSync state
+drm-misc drm-misc-next 992dbbb0ad85ccc1e86df6d9e34955c93e65b367
+	drm/bridge: parade-ps8640: select REGMAP_I2C
+drm-rust drm-rust-next a4c8dd96fdb1fce27ca86bbf060b4f0706393be4
+	nova-core: only bind to GPUs when explicitly requested
+drm-intel drm-intel-next 996fd57f7904b1031a337eb37c09de2ba58e87a3
+	drm/i915/backlight: Convert GOP PWM level to nits for VESA luminance
+drm-intel drm-intel-gt-next 71c055728b729a412e71d38daad6e1baf4739d7e
+	drm/i915/selftests: take error_mutex in stolen reset test
+drm-xe drm-xe-next f2fe19ac95bce8430d91a36d474520d755d9671d
+	drm/xe: Expose retired VRAM pages via drm-ras
+drm-amdgpu drm-amdgpu-next 43ddf7887581fc59f762454741f2c69177f763a3
+	drm/amdgpu: Add pci_domain to struct kfd_dbg_device_info_entry
+drm-intel topic/core-for-CI 94e077045a3b724e08614a2b462a4f9dd17e5b0b
+	ALSA: hda: intel: Remove unused free_on_error from azx_probe_continue()
+drm-xe topic/xe-for-CI 2a3310be28182bbbe040fae6c8dfca24c1812c26
+	drm/xe/pvc: Add GuC firmware definition
+drm topic/drm-next-nouveau-r570 6cc6e08d4542473d79ea83d9123d9d35e9c01c92
+	drm/nouveau/kms: add support for GB20x
+drm topic/pci-vgaarb-rework 93d41424caf7569ab50092a922477e2a881232b4
+	PCI/VGA: pass a data pointer to be used in the decode callback (v2)
