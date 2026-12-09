@@ -402,6 +402,7 @@ static int xe_tt_map_sg(struct xe_device *xe, struct ttm_tt *tt)
 {
 	struct xe_ttm_tt *xe_tt = container_of(tt, struct xe_ttm_tt, ttm);
 	unsigned long num_pages = tt->num_pages;
+	unsigned long attrs = DMA_ATTR_SKIP_CPU_SYNC;
 	int ret;
 
 	XE_WARN_ON((tt->page_flags & TTM_TT_FLAG_EXTERNAL) &&
@@ -409,6 +410,9 @@ static int xe_tt_map_sg(struct xe_device *xe, struct ttm_tt *tt)
 
 	if (xe_tt->sg)
 		return 0;
+
+	if (tt->page_flags & TTM_TT_FLAG_DECRYPTED)
+		attrs |= DMA_ATTR_CC_SHARED;
 
 	ret = sg_alloc_table_from_pages_segment(&xe_tt->sgt, tt->pages,
 						num_pages, 0,
@@ -420,7 +424,7 @@ static int xe_tt_map_sg(struct xe_device *xe, struct ttm_tt *tt)
 
 	xe_tt->sg = &xe_tt->sgt;
 	ret = dma_map_sgtable(xe->drm.dev, xe_tt->sg, DMA_BIDIRECTIONAL,
-			      DMA_ATTR_SKIP_CPU_SYNC);
+			      attrs);
 	if (ret) {
 		sg_free_table(xe_tt->sg);
 		xe_tt->sg = NULL;
