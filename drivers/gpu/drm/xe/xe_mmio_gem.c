@@ -180,7 +180,7 @@ static int xe_mmio_gem_mmap(struct drm_gem_object *base, struct vm_area_struct *
 	if (vma->vm_flags & VM_EXEC)
 		return -EINVAL;
 
-	vma->vm_page_prot = pgprot_noncached(vma_get_page_prot(vma));
+	vma->vm_page_prot = pgprot_decrypted(pgprot_noncached(vma_get_page_prot(vma)));
 	vm_flags_mod(vma, VM_IO | VM_PFNMAP | VM_DONTEXPAND | VM_DONTDUMP |
 		     VM_NORESERVE, VM_MAYEXEC);
 
