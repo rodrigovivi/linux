@@ -14,6 +14,7 @@
 #include <drm/drm_gem_ttm_helper.h>
 #include <drm/drm_managed.h>
 #include <drm/drm_print.h>
+#include <drm/ttm/ttm_allocation.h>
 #include <drm/ttm/ttm_backup.h>
 #include <drm/ttm/ttm_device.h>
 #include <drm/ttm/ttm_placement.h>
@@ -454,6 +455,11 @@ struct sg_table *xe_bo_sg(struct xe_bo *bo)
 	return xe_tt->sg;
 }
 
+static bool xe_ttm_can_shrink(struct xe_device *xe)
+{
+	return !(xe->ttm.pool.alloc_flags & TTM_ALLOCATION_POOL_USE_DMA_ALLOC);
+}
+
 /*
  * Account ttm pages against the device shrinker's shrinkable and
  * purgeable counts.
@@ -461,6 +467,9 @@ struct sg_table *xe_bo_sg(struct xe_bo *bo)
 static void xe_ttm_tt_account_add(struct xe_device *xe, struct ttm_tt *tt)
 {
 	struct xe_ttm_tt *xe_tt = container_of(tt, struct xe_ttm_tt, ttm);
+
+	if (!xe_ttm_can_shrink(xe))
+		return;
 
 	if (xe_tt->purgeable)
 		xe_shrinker_mod_pages(xe->mem.shrinker, 0, tt->num_pages, 1);
@@ -471,6 +480,9 @@ static void xe_ttm_tt_account_add(struct xe_device *xe, struct ttm_tt *tt)
 static void xe_ttm_tt_account_subtract(struct xe_device *xe, struct ttm_tt *tt)
 {
 	struct xe_ttm_tt *xe_tt = container_of(tt, struct xe_ttm_tt, ttm);
+
+	if (!xe_ttm_can_shrink(xe))
+		return;
 
 	if (xe_tt->purgeable)
 		xe_shrinker_mod_pages(xe->mem.shrinker, 0, -(long)tt->num_pages, -1);
@@ -652,7 +664,7 @@ static struct ttm_tt *xe_ttm_tt_create(struct ttm_buffer_object *ttm_bo,
 		return NULL;
 	}
 
-	if (ttm_bo->type != ttm_bo_type_sg) {
+	if (ttm_bo->type != ttm_bo_type_sg && xe_ttm_can_shrink(xe)) {
 		err = ttm_tt_setup_backup(tt);
 		if (err) {
 			ttm_tt_fini(tt);
@@ -986,7 +998,8 @@ static void xe_bo_set_purgeable_shrinker(struct xe_bo *bo,
 
 	xe_tt = container_of(tt, struct xe_ttm_tt, ttm);
 	/* Pinned bos are not accounted. Only update the purgeable flag. */
-	tt_pages = xe_bo_is_pinned(bo) ? 0 : tt->num_pages;
+	tt_pages = xe_bo_is_pinned(bo) || !xe_ttm_can_shrink(xe) ?
+		0 : tt->num_pages;
 
 	if (!xe_tt->purgeable && new_state == XE_MADV_PURGEABLE_DONTNEED) {
 		xe_tt->purgeable = true;
@@ -1542,6 +1555,7 @@ long xe_bo_shrink(struct ttm_operation_ctx *ctx, struct ttm_buffer_object *bo,
 	long lret = 0L;
 
 	if (!(tt->page_flags & TTM_TT_FLAG_EXTERNAL_MAPPABLE) ||
+	    !xe_ttm_can_shrink(xe) ||
 	    (flags.purge && !xe_tt->purgeable))
 		return -EBUSY;
 
