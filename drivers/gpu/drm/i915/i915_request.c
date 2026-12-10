@@ -40,6 +40,8 @@
 #include "gt/intel_engine_heartbeat.h"
 #include "gt/intel_engine_regs.h"
 #include "gt/intel_gpu_commands.h"
+#include "gt/intel_gt_clock_utils.h"
+#include "gt/intel_gt_pm.h"
 #include "gt/intel_reset.h"
 #include "gt/intel_ring.h"
 #include "gt/intel_rps.h"
@@ -313,6 +315,61 @@ static void __rq_arm_watchdog(struct i915_request *rq)
 					   NSEC_PER_USEC),
 			       NSEC_PER_MSEC,
 			       HRTIMER_MODE_REL);
+}
+
+static bool watchdog_running_ns(struct i915_request *rq,
+				struct intel_engine_cs *engine, u64 *running)
+{
+	const u32 *hwsp;
+	intel_wakeref_t wf;
+	u32 start, now;
+
+	wf = intel_gt_pm_get_if_awake(engine->gt);
+	if (!wf)
+		return false;
+
+	hwsp = READ_ONCE(rq->hwsp_seqno);
+	start = READ_ONCE(hwsp[1]);
+	now = intel_uncore_read(engine->uncore, RING_TIMESTAMP(engine->mmio_base));
+	intel_gt_pm_put_async(engine->gt, wf);
+
+	*running = intel_gt_clock_interval_to_ns(engine->gt, now - start);
+	return true;
+}
+
+/*
+ * Don't count the time a request spent queued behind the previous request
+ * on its timeline, only the time since it started. It stays bounded, since
+ * the request ahead of it is.
+ */
+bool i915_request_watchdog_extend(struct i915_request *rq)
+{
+	struct intel_engine_cs *engine = rq->context->engine;
+	u64 timeout = rq->context->watchdog.timeout_us * NSEC_PER_USEC;
+	u64 running = 0;
+	bool rearm = false;
+
+	if (GRAPHICS_VER(rq->i915) < 12 ||
+	    intel_engine_is_virtual(engine) ||
+	    !i915_request_has_initial_breadcrumb(rq))
+		return false;
+
+	rcu_read_lock(); /* protect the HWSP */
+	if (!i915_request_started(rq))
+		rearm = !i915_seqno_passed(__hwsp_seqno(rq), rq->fence.seqno - 2);
+	else if (timeout <= intel_gt_clock_interval_to_ns(engine->gt, S32_MAX) &&
+		 watchdog_running_ns(rq, engine, &running))
+		rearm = running < timeout && !i915_request_completed(rq);
+	rcu_read_unlock();
+
+	if (!rearm)
+		return false;
+
+	hrtimer_start_range_ns(&rq->watchdog.timer,
+			       ns_to_ktime(timeout - running),
+			       NSEC_PER_MSEC,
+			       HRTIMER_MODE_REL);
+	return true;
 }
 
 static void __rq_cancel_watchdog(struct i915_request *rq)
